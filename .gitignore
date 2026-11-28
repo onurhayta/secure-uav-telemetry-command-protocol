@@ -26,3 +26,6 @@ Thumbs.db
 *.key
 *.pem
 secrets.txt
+
+# ---- Üretilen çıktılar ----
+tests/results.json
