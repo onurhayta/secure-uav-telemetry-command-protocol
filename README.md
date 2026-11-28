@@ -5,7 +5,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.15-blue?logo=python&logoColor=white)
 ![Cryptography](https://img.shields.io/badge/crypto-AES--256%20%7C%20HMAC%20%7C%20ECDH-green)
-![Status](https://img.shields.io/badge/status-in%20progress-orange)
+![Status](https://img.shields.io/badge/status-complete-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ---
@@ -23,26 +23,28 @@ This project models that exact gap in two phases.
 
 ## 🎯 The Two-Phase Approach
 
-### 🔴 Phase 1 — Attack (break the insecure protocol)
+### 🔴 Attack — break the insecure protocol
 
 | Attack | What it does |
 |--------|--------------|
 | **Eavesdropping** | Captures telemetry/command packets and reads them in plaintext |
-| **Replay** | Records a command and re-sends it later to fool the vehicle |
 | **Injection / Spoofing** | Injects a forged command the vehicle obeys |
-| **Man-in-the-Middle** | Sits between GCS and vehicle and alters commands |
-| **Denial of Service** | Floods the command channel so commands can't get through |
+| **Replay** | Records a command and re-sends it later to fool the vehicle |
+| **Man-in-the-Middle** | Sits between GCS and vehicle during key exchange |
 
-### 🟢 Phase 2 — Defense (make the same attacks fail)
+### 🟢 Defense — make the same attacks fail
 
-| Mechanism | Attack it stops |
-|-----------|-----------------|
-| **AES-256 encryption** | Eavesdropping |
-| **Key exchange (RSA / ECDH)** | Establishes a shared secret safely |
-| **HMAC / digital signature** | Injection, MITM, tampering |
-| **Nonce + sequence + timestamp** | Replay |
-| **Mutual authentication** | Fake GCS / fake vehicle |
-| **Anomaly detection (IDS)** | Jamming, abnormal commands |
+| Mechanism | What it provides / stops |
+|-----------|--------------------------|
+| **AES-256 encryption** | Confidentiality — stops eavesdropping |
+| **HMAC-SHA256** | Authenticity + integrity — stops injection and tampering |
+| **Nonce + sequence + timestamp** | Freshness — stops replay |
+| **ECDH (X25519) key exchange** | Establishes a fresh session key with no key sent on the wire |
+| **Authenticated handshake (pre-shared key)** | Stops man-in-the-middle during the key exchange |
+
+> **Scope note:** jamming / denial-of-service and an intrusion-detection (IDS) layer are
+> identified in the threat model but left as future work; this version focuses on
+> confidentiality, authenticity, and replay/MITM protection.
 
 ## 🗺️ Architecture
 
@@ -64,25 +66,29 @@ graph LR
 ## 📁 Project Structure
 
 ```
-iha-guvenlik/
+secure-uav-telemetry-command-protocol/
 ├── README.md
 ├── .gitignore
-├── v1_insecure/        # Phase 2 of roadmap: the vulnerable system
+├── v1_insecure/        # the vulnerable system
 │   ├── uav.py              # sends plaintext telemetry, listens for commands
 │   └── gcs.py              # sends commands
 ├── dashboard/          # web-based GCS cockpit (Flask)
-│   ├── app.py              # serves the cockpit, bridges telemetry/commands
+│   ├── app.py              # insecure cockpit (v1)
+│   ├── app_secure.py       # secure cockpit (v2) — ECDH handshake + AES
 │   └── templates/
 │       └── index.html      # live flight-instrument panel + GPS map
-├── attacks/            # Phase 3: the exploits
+├── attacks/            # the exploits
 │   └── attacker.py         # eavesdrop / replay / inject
-├── v2_secure/          # Phase 4: the hardened system
-│   ├── uav_secure.py
-│   ├── gcs_secure.py
-│   └── crypto_utils.py     # AES + HMAC + key exchange helpers
-└── docs/               # diagrams, screenshots, report
+├── v2_secure/          # the hardened system
+│   ├── crypto_utils.py     # AES-256 encryption + HMAC authentication
+│   ├── key_exchange.py     # ECDH (X25519) authenticated handshake
+│   ├── uav_secure.py       # secure UAV
+│   └── gcs_secure.py       # secure GCS (CLI)
+├── tests/              # verification
+│   ├── verify_defense.py   # runs all attacks vs v1 and v2, prints results table
+│   └── make_chart.py       # renders the before/after chart
+└── docs/               # diagrams, screenshots, results chart
 ```
-*(Structure fills in as the project progresses.)*
 
 ## 🚀 Getting Started
 
@@ -104,7 +110,26 @@ python3 dashboard/app.py          # then open http://127.0.0.1:5050
 
 ## 📊 Results
 
-> _Filled in after Phase 5 — a before/after table showing each attack succeeding against v1 and failing against v2, plus matplotlib charts._
+The same three attacks were run against both the insecure (v1) and secure (v2)
+systems with an automated verification script (`tests/verify_defense.py`).
+
+| Attack | v1 (insecure) | v2 (secure) | Mechanism that blocks it |
+|--------|---------------|-------------|--------------------------|
+| **Eavesdropping** | ✅ succeeded — telemetry read as plaintext | 🛡️ blocked — only ciphertext visible | AES-256 encryption |
+| **Injection** | ✅ succeeded — UAV obeyed forged `SELF_DESTRUCT` | 🛡️ blocked — invalid HMAC rejected | HMAC authentication |
+| **Replay** | ✅ succeeded — command applied twice | 🛡️ blocked — stale sequence number rejected | Nonce + sequence + timestamp |
+
+**Attack success rate: v1 = 3/3, v2 = 0/3.** Same attacks, same code — the only
+difference is the cryptographic defense layer.
+
+![Attack outcome chart](docs/results_chart.png)
+
+### Reproduce
+
+```bash
+python3 tests/verify_defense.py    # runs all attacks against v1 and v2, prints the table
+python3 tests/make_chart.py        # regenerates docs/results_chart.png
+```
 
 ## ⚠️ Disclaimer
 
