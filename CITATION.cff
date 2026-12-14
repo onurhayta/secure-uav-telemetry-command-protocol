@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Secure UAV Telemetry and Command Protocol"
+abstract: "An insecure UAV-GCS telemetry and command protocol, the attacks that break it, and a hardened version (AES-256-CBC + HMAC-SHA256, HKDF, PSK-authenticated X25519, replay protection) with a reproducible benchmark."
+authors:
+  - family-names: "Hayta"
+    given-names: "Sadık Onur"
+    affiliation: "Department of Computer Engineering, Gazi University"
+version: "1.0.0"
+license: MIT
+repository-code: "https://github.com/onurhayta/secure-uav-telemetry-command-protocol"
+keywords:
+  - UAV security
+  - MAVLink
+  - Encrypt-then-MAC
+  - ECDH
+  - replay attack
